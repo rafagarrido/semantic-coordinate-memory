@@ -1,0 +1,16 @@
+{
+  "name": "semantic-coordinate-memory",
+  "version": "1.0.0",
+  "description": "Reference implementation for Semantic-Coordinate Memory (SCM)",
+  "type": "module",
+  "scripts": {
+    "test:scm": "npx tsx scm_test.ts",
+    "test:movement": "npx tsx scm_movement_test.ts",
+    "test:octree": "npx tsx octree_test.ts",
+    "embeddings": "python3 generate_embeddings.py"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "@types/node": "^20.0.0"
+  }
+}
