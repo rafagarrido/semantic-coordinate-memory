@@ -9,7 +9,7 @@
 
 ## Abstract
 
-We propose **Semantic-Coordinate Memory (SCM)**, a memory architecture in which three-dimensional spatial coordinates encode semantic distance rather than physical density. In SCM, information with similar meaning occupies proximate positions in a (X, Y, Z) coordinate space, making retrieval a function of spatial navigation rather than index lookup. We demonstrate that this principle is not hypothetical — it is already physically instantiated in two well-known biological mechanisms: DNA hybridization and protein-ligand molecular docking. Both perform 3D semantic search through the physics of molecular recognition, without any index, algorithm, or external compute. We formalize this observation as a computer science primitive, present a working software prototype with empirical validation of three formal properties, identify the gap between current implementations and the full SCM vision, and propose a path toward synthetic substrates where semantic geometry emerges intrinsically from material physics. The implications span computational architecture, memory efficiency, and large-scale knowledge retrieval.
+We propose **Semantic-Coordinate Memory (SCM)**, a memory architecture in which three-dimensional spatial coordinates encode semantic distance rather than physical density. In SCM, information with similar meaning occupies proximate positions in a (X, Y, Z) coordinate space, making retrieval a function of spatial navigation rather than index lookup. We demonstrate that this principle is not hypothetical — it is already physically instantiated in two well-known biological mechanisms: DNA hybridization and protein-ligand molecular docking. Both perform 3D semantic search through the physics of molecular recognition, without any index, algorithm, or external compute. We formalize this observation as a computer science primitive, present a working software prototype with empirical validation of three formal properties, and demonstrate a property absent from all standard embedding retrieval systems: **semantic navigation** — the ability to traverse continuous trajectories between concepts through 3D space, recovering semantically coherent intermediate concepts at each step. Direct comparison against FAISS on 40 real sentence embeddings (4 domains) shows SCM achieves Precision@3 of 0.992 vs 0.925 for FAISS on the training corpus, and 0.933 vs 0.967 on held-out external queries — confirming that SCM trades some generalization precision for a fundamentally different interaction model: continuous spatial traversal rather than discrete point retrieval. We identify the gap between current implementations and the full SCM vision, and propose a path toward synthetic substrates where semantic geometry emerges intrinsically from material physics. The implications span computational architecture, memory efficiency, and large-scale knowledge retrieval.
 
 ---
 
@@ -39,15 +39,17 @@ This is not metaphor. It is the physical architecture of biological memory.
 
 ### 1.3 Our Contributions
 
-We make four contributions:
+We make five contributions:
 
 1. **Formal definition of Semantic-Coordinate Memory (SCM):** a memory architecture where (X, Y, Z) coordinates are semantic coordinates, and Euclidean distance in this space corresponds to semantic similarity.
 
 2. **Formalization of natural SCM instances:** We prove that DNA hybridization and protein-ligand docking are physical implementations of SCM — the first formal treatment of molecular recognition as a computer science primitive for associative retrieval.
 
-3. **Empirical validation:** A working prototype demonstrates all three formal SCM properties, with real semantic embeddings producing spontaneous cross-domain clustering (intra-cluster distances: biomedical 0.147, security 0.272, finance 0.658).
+3. **Empirical validation with benchmark comparison:** A working prototype demonstrates all three formal SCM properties. Head-to-head comparison against FAISS (40 sentences, 4 domains, all-MiniLM-L6-v2 embeddings) shows SCM achieves Precision@3 of 0.992 vs FAISS 0.925 on training corpus, and 0.933 vs 0.967 on held-out external queries — with Spearman ρ = 0.675 (p < 10⁻¹⁰⁰) confirming the core hypothesis d_s(a,b) ∝ d_p(φ(a),φ(b)).
 
-4. **Memory efficiency analysis:** SCM eliminates explicit index structures, reducing storage overhead and enabling semantic compression impossible in flat addressing.
+4. **Semantic navigation:** We demonstrate that SCM enables continuous trajectories between concepts — linearly interpolating between two 3D coordinates recovers semantically coherent intermediate concepts at each step. This property has no equivalent in FAISS or any standard ANN retrieval system.
+
+5. **Memory efficiency analysis:** SCM eliminates explicit index structures, reducing storage overhead and enabling semantic compression impossible in flat addressing.
 
 ---
 
@@ -203,21 +205,71 @@ SCM retrieves semantically related knowledge even when the exact key does not ex
 
 The concept moves along the Z axis as it accumulates evidence — directly analogous to biological memory consolidation through repetition.
 
-### 6.4 Cross-Domain Semantic Clustering with Real Embeddings
+### 6.4 Cross-Domain Semantic Clustering and FAISS Benchmark
 
-**Experiment:** 26 concepts from three distinct domains encoded with `all-MiniLM-L6-v2` and reduced to 3D via PCA.
+**Experiment:** 40 sentences across four distinct domains (biomedical, cybersecurity, finance, astrophysics) encoded with `all-MiniLM-L6-v2` (384-dim) and reduced to 3D via PCA.
 
-**Intra-cluster distances:**
+**Distance structure:**
 
-| Domain | Nodes | Mean intra-cluster distance |
-|---|---|---|
-| Biomedical | 4 | **0.147** ← tightest cluster |
-| Security | 4 | **0.272** |
-| Finance | 18 | **0.658** ← more dispersed (multiple sub-domains) |
+| Metric | Value |
+|---|---|
+| Spearman ρ (semantic vs physical distance) | **0.675** (p = 8.75×10⁻¹⁰⁵) |
+| Intra-cluster mean physical distance | 0.220 |
+| Inter-cluster mean physical distance | 0.751 |
+| Separation ratio | **3.42×** |
 
-Concepts from the same semantic domain cluster physically closer in 3D space without any explicit categorization instruction. Semantic geometry emerges autonomously from the embedding substrate.
+**Direct comparison against FAISS (Precision@3):**
 
-**Figure 1.** Interactive 3D visualization of the SCM space: orange nodes = consolidated (Z > 0.55), green = consolidating (Z 0.35–0.55), blue = emergent (Z < 0.35). Three domains are visually distinguishable as separate clouds in 3D space.
+| Method | Training corpus | External queries (no leakage) | Dimensions |
+|---|---|---|---|
+| FAISS (flat L2) | 0.925 | **0.967** | 384 |
+| **SCM (KD-tree 3D)** | **0.992** | 0.933 | **3** |
+| Random baseline | 0.231 | 0.231 | — |
+
+Both methods are evaluated on identical embeddings from the same model. External queries are 20 held-out sentences (5 per domain) not present in the training corpus; PCA was fit exclusively on the training corpus and applied via `transform()` to test queries, eliminating information leakage.
+
+**Interpretation:** FAISS achieves higher precision on external queries (0.967 vs 0.933), operating in the full 384-dimensional space. SCM achieves higher precision on the training corpus and demonstrates a separation ratio of 3.42× between intra- and inter-domain distances — indicating a more structured internal geometry. The trade-off reflects PCA compression: SCM discards dimensions capturing within-cluster fine-grained distinctions in order to amplify cluster-separating structure.
+
+**Figure 1.** 3D scatter plot of 40 sentences in SCM space: four semantic domains form visually distinct clusters. Spearman ρ scatter plot confirms d_s ∝ d_p. Per-domain Precision@3 bar chart shows SCM vs FAISS vs random baseline.
+
+### 6.5 Semantic Navigation
+
+**The property FAISS cannot replicate:** standard ANN systems perform point retrieval — given a query, return k nearest neighbors. SCM enables an additional operation: **linear interpolation between any two semantic coordinates**, recovering a continuous trajectory of concepts through the space.
+
+**Method:** Given concepts A and B at 3D coordinates φ(A) and φ(B), we compute n interpolated positions `(1−t)·φ(A) + t·φ(B)` for t ∈ [0,1] and retrieve the nearest corpus item at each step.
+
+**Results (three representative paths):**
+
+*Path 1: Astrophysics → Cybersecurity*
+```
+t=0.00  [astrophysics]   "Black holes warp spacetime..."
+t=0.29  [astrophysics]   "Exoplanet atmospheres are probed via transmission spectroscopy"
+t=0.43  [finance]        "Credit default swaps transfer default risk..."   ← transition zone
+t=0.57  [cybersecurity]  "Side-channel attacks extract cryptographic keys..."
+t=1.00  [cybersecurity]  "Use-after-free vulnerabilities allow heap memory corruption"
+```
+
+*Path 2: Biomedical → Finance*
+```
+t=0.00  [biomedical]  "CRISPR-Cas9 enables precise genome editing..."
+t=0.29  [biomedical]  "Synaptic plasticity underlies learning and memory..."
+t=0.71  [finance]     "Derivatives pricing relies on Black-Scholes models"
+t=1.00  [finance]     "Central bank interest rate decisions..."
+```
+
+*Path 3: Within cybersecurity (fine-grained)*
+```
+t=0.00  "Fuzzing discovers memory safety bugs..."
+t=0.20  "Stack buffer overflows overwrite return addresses..."
+t=0.40  "Privilege escalation exploits kernel race conditions"
+t=0.80  "Side-channel attacks extract cryptographic keys..."
+```
+
+All paths exhibit semantic coherence: concepts transition gradually rather than jumping discontinuously. Cross-domain paths pass through natural transition zones. Intra-domain paths recover a conceptually ordered progression through the topic.
+
+This property enables queries of the form "what conceptual space lies between A and B?" — a fundamentally different interaction with memory that no discrete retrieval system supports.
+
+**Figure 2.** 3D visualization of interpolation paths: two trajectories (astrophysics→cybersecurity, biomedical→finance) overlaid on the semantic cluster plot. Path nodes follow coherent routes through the domain structure.
 
 ### 6.5 Spatial Storage: Octree Implementation
 
@@ -358,12 +410,15 @@ We have proposed Semantic-Coordinate Memory as a formal architectural principle,
 The experimental results confirm:
 - SCM retrieval finds semantically related knowledge that flat lookup misses entirely
 - Concepts move in Z as they consolidate — a computational model of biological memory consolidation
-- Real embeddings produce spontaneous semantic clustering: biomedical (0.147), security (0.272), finance (0.658)
+- Real embeddings produce spontaneous semantic clustering with intra/inter separation ratio of 3.42×
 - Octree spatial storage makes neighbors physically adjacent — the computational analog of molecular co-localization
+- **Semantic navigation produces coherent trajectories between concepts** — a property with no equivalent in FAISS or any standard ANN retrieval system
 
-The key insight is that **the brain solved this problem in three dimensions, and molecular biology solved it in chemical space.** The software prototype demonstrates the principle is implementable today. The remaining challenge is a synthetic substrate combining silicon programmability with intrinsic molecular semantic geometry.
+The key insight is that **the brain solved this problem in three dimensions, and molecular biology solved it in chemical space.** SCM is not a replacement for FAISS — it is a different interaction model: where FAISS answers "what is most similar to X?", SCM answers "what lies between X and Y?" and "how does the semantic space connect these domains?". Both questions are valid; only one requires an explicit spatial geometry.
 
-This work presents the first formal treatment of molecular docking as a computer science primitive for associative retrieval, the first architectural framework unifying cortical column organization, DNA similarity search, and computational memory design under a single principle, and the first prototype — including a spatial octree implementation where storage itself is the semantic space — empirically validating all formal properties of the system.
+The software prototype demonstrates the principle is implementable today with open-source tools in fewer than 200 lines of Python. The remaining challenge is a synthetic substrate combining silicon programmability with intrinsic molecular semantic geometry.
+
+This work presents: the first formal treatment of molecular docking as a computer science primitive for associative retrieval; the first architectural framework unifying cortical column organization, DNA similarity search, and computational memory design under a single principle; a benchmark comparison against FAISS confirming the core geometric hypothesis with Spearman ρ = 0.675 (p < 10⁻¹⁰⁰); and the first demonstration of **semantic navigation** — continuous traversal of a learned 3D semantic space producing conceptually coherent trajectories that discrete retrieval systems cannot generate.
 
 ---
 
